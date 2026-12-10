@@ -3,7 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"html/template"
+	"log/slog"
 	"net/http"
 	"strconv"
 
@@ -13,22 +13,27 @@ import (
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("X-Server", "Go")
 
-	files := []string{
-		"./ui/html/base.tmpl.html",
-		"./ui/html/partials/nav.tmpl.html",
-		"./ui/html/pages/home.tmpl.html",
-	}
-
-	ts, err := template.ParseFiles(files...)
+	snippets, err := app.snippets.Latest()
 	if err != nil {
 		app.serverError(w, r, err)
 		return
 	}
 
-	err = ts.ExecuteTemplate(w, "base", nil)
-	if err != nil {
-		app.serverError(w, r, err)
-	}
+	app.logInfo(
+		"fetched snippets",
+		slog.Any("snippets", snippets),
+	)
+
+	data := app.newTemplateData(r)
+	data.Snippets = snippets
+
+	app.render(
+		w,
+		r,
+		http.StatusOK,
+		"home.tmpl.html",
+		data,
+	)
 }
 
 func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
@@ -49,19 +54,16 @@ func (app *application) snippetView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprintf(w, "%+v", snippet)
-}
+	data := app.newTemplateData(r)
+	data.Snippet = snippet
 
-func (app *application) snippetViewLatest(w http.ResponseWriter, r *http.Request) {
-	snippets, err := app.snippets.Latest()
-	if err != nil {
-		app.serverError(w, r, err)
-		return
-	}
-
-	for _, snippet := range snippets {
-		fmt.Fprintf(w, "%+v\n", snippet)
-	}
+	app.render(
+		w,
+		r,
+		http.StatusOK,
+		"view.tmpl.html",
+		data,
+	)
 }
 
 func (app *application) getSnippetCreate(w http.ResponseWriter, r *http.Request) {

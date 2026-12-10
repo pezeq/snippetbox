@@ -72,7 +72,7 @@ func (m *SnippetModel) Latest() ([]Snippet, error) {
 	if err != nil {
 		return nil, err
 	}
-	
+
 	defer rows.Close()
 
 	var snippets []Snippet
